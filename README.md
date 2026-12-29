@@ -1,62 +1,35 @@
-# Análise de clientes de um distribuidor atacadista com SQL
+# SQL no atacado: dependo de um cliente grande?
 
-Usei SQL para responder 3 perguntas que um diretor comercial faria sobre os clientes de um distribuidor: onde está o dinheiro, quem são os clientes que mais pesam e se a empresa depende de poucos deles.
+Três perguntas de um diretor comercial, respondidas em SQL: onde está o dinheiro, quem pesa mais e se a empresa depende de poucos.
 
-**Resposta curta:** o dinheiro está em produtos frescos e mercearia; o cliente de varejo vale mais que o de restaurante e hotel; e nenhum cliente sozinho ameaça o negócio.
+**Resposta curta:** de um só, não, o maior cliente é 1,4% do faturamento. Mas **112 dos 440 clientes (um em cada quatro) fazem metade dele**, e é essa carteira que precisa de dono.
 
-## Problema
-Um distribuidor precisa saber onde está o faturamento, quem são os clientes que mais pesam e quão dependente o negócio é de poucos clientes, para direcionar estoque, logística e esforço comercial.
+![Resultado](images/hero.png)
 
-## Dados
-- [Wholesale Customers (Kaggle)](https://www.kaggle.com/datasets/smitisinghal/wholesale-customers-data), originalmente do repositório UCI
-- 440 clientes de um distribuidor em Portugal, com o valor comprado no ano em 6 categorias
+## O que cada consulta respondeu
+| Pergunta | Resultado | SQL |
+|---|---|---|
+| Quantos clientes por canal? | 298 de Horeca (hotel, restaurante, café) e 142 de varejo | `GROUP BY` |
+| Que categoria sustenta? | Frescos 36% e mercearia 24% | `SUM` |
+| Quem compra mais mercearia? | O varejo, 4,1 vezes o Horeca, por cliente | `AVG` por grupo |
+| Quanto pesam os 10 maiores? | 10,6% do faturamento | `ORDER BY`, `LIMIT` |
+| O varejo de Lisboa compra mercearia? | 14 de 18 passam de 10 mil | `CASE WHEN` dentro do `SUM` |
+| Que porte sustenta? | Os médios, 52% dos clientes e 51% do dinheiro | `CASE WHEN` |
+| A média serve de meta? | Não, só 36% dos clientes passam dela em frescos | subconsulta |
+| Alguém domina um canal? | Não, no máximo 3,6% dos frescos do canal | `RANK`, `PARTITION BY` |
+| **Quantos fazem metade do faturamento?** | **112 clientes, 25%** | CTE, `ROW_NUMBER`, soma acumulada |
 
-**Dicionário de dados**
+## O que eu levaria para a reunião
+Cuidar só dos dez maiores deixa quase 90% do dinheiro sem dono. A atenção tem que caber numa carteira de uns cem clientes. E o canal com mais clientes não é o que mais vale por cliente: em mercearia, o varejo merece estoque e variedade próprios.
 
-| Coluna | Significado |
-|---|---|
-| `Channel` / `canal` | 1 = Horeca (Hotéis, Restaurantes e Cafés), 2 = Varejo (mercados e lojas) |
-| `Region` / `regiao` | 1 = Lisboa, 2 = Porto, 3 = Outras |
-| `Fresh`, `Milk`, `Grocery`, `Frozen`, `Detergents_Paper`, `Delicassen` | Valor comprado no ano em cada categoria (frescos, laticínios, mercearia, congelados, limpeza/papel, delicatessen) |
+Falta a margem por categoria. Sem ela, dá para dizer onde está o faturamento, não o lucro.
 
-## Abordagem
-1. CSV carregado num banco SQLite pelo Python (Google Colab)
-2. Colunas `canal` e `regiao` criadas com nomes no lugar dos códigos; os códigos originais foram mantidos
-3. Cada pergunta de negócio respondida com uma query e uma leitura curta do resultado
-4. Resultados conferidos entre si (por exemplo, a soma dos portes bate com o faturamento total)
+## Dados e como rodar
+[Wholesale Customers](https://www.kaggle.com/datasets/smitisinghal/wholesale-customers-data), do repositório UCI: 440 clientes de um distribuidor em Portugal e quanto cada um comprou no ano em 6 categorias. A base não informa a moeda. Uma cópia está em `data/`.
 
-**Técnicas de SQL:** GROUP BY, agregações (COUNT, SUM, AVG), WHERE com várias condições, CASE WHEN (classificação e contagem condicional), subquery e window functions (RANK e % dentro do grupo com OVER/PARTITION BY).
+`wholesale_sql_analysis.ipynb` abre no Google Colab ou no Jupyter e roda direto. O banco é SQLite.
 
-## Resultados
-
-| Pergunta | Resultado |
-|---|---|
-| Clientes por canal | Horeca 298, Varejo 142 |
-| Faturamento por categoria | Fresh 36% e Grocery 24% (60% juntos) |
-| Média de Grocery por cliente | Varejo compra 4,1x mais que o Horeca |
-| Top 10 clientes | 2,3% da base, 10,6% do faturamento; o maior é 1,4% |
-| Varejo em Lisboa | 14 de 18 clientes compram mais de 10 mil em Grocery |
-| Porte | Médio: 52% dos clientes e 51% do faturamento; Grande: 15% e 36% |
-| Fresh acima da média | 158 clientes (36%); a média é puxada por poucos clientes muito grandes |
-| Ranking e % dentro do canal | Nenhum cliente passa de 3,6% do Fresh do seu canal |
-
-## Conclusão
-O canal com mais clientes não é o que mais pesa por cliente: o Varejo compra muito mais Grocery por cliente, e essa categoria merece atenção de estoque e variedade. O faturamento está espalhado em centenas de clientes, sem dependência de um só, com os clientes Médios sustentando metade do negócio. Para metas por cliente, a média não é uma boa referência, porque poucos clientes grandes a puxam para cima.
-
-## Próximos passos
-- Dashboard em Power BI com as mesmas perguntas
-- Incluir margem por categoria, se disponível, para comparar faturamento com lucro
-
-## Tecnologias
-SQL (SQLite) · Python · Pandas · Google Colab
-
-## Como rodar
-1. Baixe o CSV do link acima
-2. Abra `wholesale_sql_analysis.ipynb` no Google Colab e envie o CSV pelo ícone de pasta
-3. Execute todas as células (Ambiente de execução → Executar tudo)
-
-## Projeto relacionado
-[Segmentação de clientes com K-Means](https://github.com/enricobernardes/wholesale-customer-segmentation), feita com o mesmo dataset
+Com a mesma base: [os perfis de compra](https://github.com/enricobernardes/wholesale-customer-segmentation) e [o painel no Power BI](https://github.com/enricobernardes/wholesale-powerbi-dashboard).
 
 ---
-*Sintaxe com apoio de guias pessoais e IA; análise e conclusões são minhas.*
+*Construído com apoio de IA; a pergunta de negócio, as decisões e as conclusões são minhas.*
